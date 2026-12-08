@@ -1,0 +1,101 @@
+$ python main.py
+==========================================================================
+PART 1: Pyformlang Finite Automata & Regex-to-Minimized-DFA Pipeline
+==========================================================================
+  [Ends in '01' (3-state DFA)]
+    |Q| = 3  Q = {q0, q1, q2}
+    Sigma = {0, 1}
+    q_0   = {q0}
+    F     = {q2}
+  [Even number of '1's (Minimal 2-state DFA)]
+    |Q| = 2  Q = {even, odd}
+    Sigma = {0, 1}
+    q_0   = {even}
+    F     = {even}
+  [Even number of '1's (Unminimized 4-state DFA)]
+    |Q| = 4  Q = {even1_even0, even1_odd0, odd1_even0, odd1_odd0}
+    Sigma = {0, 1}
+    q_0   = {even1_even0}
+    F     = {even1_even0, even1_odd0}
+  [Empty Language (Unreachable final state)]
+    |Q| = 3  Q = {q0, q1, q_unreachable}
+    Sigma = {0, 1}
+    q_0   = {q0}
+    F     = {q_unreachable}
+
+  [Regex Determinization Pipeline: Regex('(0|1)* 0 1')]
+    EpsilonNFA |Q|=12 -> DFA |Q|=4 -> Minimized DFA |Q|=3
+    word=ε (empty)  | hand_dfa=False | regex_min_dfa=False
+    word=0          | hand_dfa=False | regex_min_dfa=False
+    word=01         | hand_dfa=True  | regex_min_dfa=True 
+    word=101        | hand_dfa=True  | regex_min_dfa=True 
+    word=010        | hand_dfa=False | regex_min_dfa=False
+
+  [NFA / EpsilonNFA Conversion via Pyformlang]
+    contains_101 NFA |Q|=4 -> Minimized DFA |Q|=4
+    a*b* EpsilonNFA  |Q|=2 -> Minimized DFA |Q|=2
+
+==========================================================================
+PART 2: Core Algorithm (1) — DFA Emptiness Decision (E_DFA via BFS)
+==========================================================================
+  * Even number of '1's (accepts ε):
+      decide_dfa_emptiness -> empty=False, witness=ε (empty) | pyformlang.is_empty()=False
+      acceptance check on witness: dfa.accepts([]) = True
+  * Ends in '01':
+      decide_dfa_emptiness -> empty=False, witness=01 | pyformlang.is_empty()=False
+      acceptance check on witness: dfa.accepts(['0', '1']) = True
+  * Partial DFA for {'01'}:
+      decide_dfa_emptiness -> empty=False, witness=01 | pyformlang.is_empty()=False
+      acceptance check on witness: dfa.accepts(['0', '1']) = True
+  * Unreachable final state DFA:
+      decide_dfa_emptiness -> empty=True, witness=None | pyformlang.is_empty()=True
+  * Empty 0-state/no-final DFA:
+      decide_dfa_emptiness -> empty=True, witness=None | pyformlang.is_empty()=True
+
+==========================================================================
+PART 3: Core Algorithm (2) — DFA Equivalence Decision (EQ_DFA Product)
+==========================================================================
+  * Minimal 'even 1s' (2 states) vs. Unminimized 'even 1s' (4 states):
+      Product D1 x D2: |Q|=4, |F_xor|=0
+      decide_dfa_equivalence -> equivalent=True, counterexample=None
+      pyformlang d1.is_equivalent_to(d2) -> True
+  * Hand-crafted 'ends in 01' vs. Regex-determinized '(0|1)* 0 1':
+      Product D1 x D2: |Q|=4, |F_xor|=0
+      decide_dfa_equivalence -> equivalent=True, counterexample=None
+      pyformlang d1.is_equivalent_to(d2) -> True
+  * Hand-crafted 'ends in 01' vs. Regex-minimized '(0|1)* 0 1':
+      Product D1 x D2: |Q|=3, |F_xor|=0
+      decide_dfa_equivalence -> equivalent=True, counterexample=None
+      pyformlang d1.is_equivalent_to(d2) -> True
+  * Partial DFA {'01'} vs. 'ends in 01':
+      Product D1 x D2: |Q|=6, |F_xor|=1
+      decide_dfa_equivalence -> equivalent=False, counterexample=001
+      Verification: d1.accepts(['0', '0', '1'])=False, d2.accepts(['0', '0', '1'])=True
+  * 'ends in 01' vs. 'contains 101':
+      Product D1 x D2: |Q|=8, |F_xor|=3
+      decide_dfa_equivalence -> equivalent=False, counterexample=01
+      pyformlang d1.is_equivalent_to(d2) -> False
+      Verification: d1.accepts(['0', '1'])=True, d2.accepts(['0', '1'])=False
+  * Unreachable-final empty DFA vs. Empty DFA():
+      Product D1 x D2: |Q|=2, |F_xor|=0
+      decide_dfa_equivalence -> equivalent=True, counterexample=None
+
+$ python -m pytest -v
+============================= test session starts =============================
+platform win32 -- Python 3.13.7, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\COMPUMARTS\AppData\Local\Programs\Python\Python313\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Programming\Big Projects\Theortical CS Project
+plugins: anyio-4.11.0, platformdirs-4.12.0
+collecting ... collected 9 items
+
+tests/test_automata.py::test_regex_to_minimized_dfa_pipeline_matches_ends_with_01 PASSED [ 11%]
+tests/test_automata.py::test_nfa_and_enfa_conversions PASSED             [ 22%]
+tests/test_automata.py::test_emptiness_empty_dfa_and_unreachable_final_states PASSED [ 33%]
+tests/test_automata.py::test_emptiness_returns_shortest_witness_including_epsilon PASSED [ 44%]
+tests/test_automata.py::test_equivalence_different_state_counts PASSED   [ 55%]
+tests/test_automata.py::test_equivalence_partial_dfa_and_different_alphabets PASSED [ 66%]
+tests/test_automata.py::test_equivalence_non_equivalent_dfas_counterexample PASSED [ 77%]
+tests/test_automata.py::test_equivalence_empty_dfas PASSED               [ 88%]
+tests/test_automata.py::test_symmetric_difference_product_xor_property PASSED [100%]
+
+============================== 9 passed in 1.67s ==============================
